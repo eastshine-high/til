@@ -92,6 +92,10 @@
 
         - [Pydantic](https://github.com/eastshine-high/til/blob/main/python/libraries/data-validation/pydantic.md)
 
+- [FastAPI](https://github.com/eastshine-high/til/tree/main/python/fastapi)
+
+    - [pydantic-settings로 config.py 만들기](https://github.com/eastshine-high/til/blob/main/python/fastapi/pydantic-settings-config.md)
+
 ## Java - Specification
 
 - [JPA](https://github.com/eastshine-high/til/tree/main/java/specification/jpa-hibernate)
