@@ -92,6 +92,10 @@
 
         - [Pydantic](https://github.com/eastshine-high/til/blob/main/python/libraries/data-validation/pydantic.md)
 
+    - [데이터베이스(Database)](https://github.com/eastshine-high/til/tree/main/python/libraries/database)
+
+        - [SQLAlchemy](https://github.com/eastshine-high/til/blob/main/python/libraries/database/sqlalchemy.md)
+
 - [FastAPI](https://github.com/eastshine-high/til/tree/main/python/fastapi)
 
     - [pydantic-settings로 config.py 만들기](https://github.com/eastshine-high/til/blob/main/python/fastapi/pydantic-settings-config.md)
