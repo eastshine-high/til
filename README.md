@@ -96,6 +96,8 @@
 
         - [SQLAlchemy](https://github.com/eastshine-high/til/blob/main/python/libraries/database/sqlalchemy.md)
 
+        - [Alembic](https://github.com/eastshine-high/til/blob/main/python/libraries/database/alembic.md)
+
 - [FastAPI](https://github.com/eastshine-high/til/tree/main/python/fastapi)
 
     - [pydantic-settings로 config.py 만들기](https://github.com/eastshine-high/til/blob/main/python/fastapi/pydantic-settings-config.md)
