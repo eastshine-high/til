@@ -100,13 +100,29 @@ model_config = SettingsConfigDict(
 )
 ```
 
-**`env_ignore_empty=True`**
-`DB_PASSWORD=` 처럼 빈 값으로 설정된 환경변수를 없는 것으로 취급합니다.
-없으면 빈 문자열 `""`이 그대로 들어가는데, `str | None = None` 필드에 전달되면 ValidationError가 납니다.
-
 **`extra="ignore"`**
 시스템 환경변수(`PATH`, `HOME` 등) 중 선언하지 않은 것들을 조용히 무시합니다.
 `extra="forbid"`로 바꾸면 미선언 환경변수가 있을 때 에러를 냅니다.
+
+**`env_ignore_empty=True`**
+`.env`에 `SMTP_HOST=`처럼 값을 비워둔 환경변수를 **없는 것으로** 취급합니다.
+
+먼저 알아둘 점: 빈 값은 "없는" 게 아니라 **값이 `""`인 변수가 "있는"** 것입니다.
+그리고 필드 기본값(`= None`, `= 3`처럼 `=` 뒤에 적은 값)은 환경변수가 **아예 없을 때만** 쓰입니다.
+
+```python
+class Settings(BaseSettings):
+    smtp_host: str | None = None   # 기본값 None
+    max_retry: int = 3             # 기본값 3
+```
+
+그래서 이 옵션이 없으면 빈 값을 넣었을 때 기본값이 끼어들지 못하고 `""`이 그대로 들어갑니다.
+
+- `MAX_RETRY=` → `""`을 `int`로 바꾸려다 실패해서 **ValidationError**가 납니다. 기본값 `3`은 쓰이지 않습니다.
+- `SMTP_HOST=` → `""`도 유효한 `str`이라 **에러 없이** `None` 대신 `""`이 들어갑니다. `if settings.smtp_host is not None:` 검사를 통과해 버리는, 눈치채기 어려운 버그가 됩니다.
+
+`env_ignore_empty=True`를 켜면 빈 값을 안 적은 것과 똑같이 보기 때문에 기본값(`3`, `None`)이 정상적으로 들어갑니다.
+`.env.example`을 복사해서 안 쓰는 항목을 비워두는 경우가 많아서 켜두는 편이 안전합니다.
 
 ---
 
@@ -172,7 +188,9 @@ class Settings(BaseSettings):
 ### `@computed_field` — 저장하지 않는 파생값
 
 환경변수로 직접 설정하는 것이 아니라 다른 필드들로부터 유도되는 읽기 전용 값에 씁니다.
-`model_dump()`에도 포함됩니다.
+값을 어디에 저장하지 않고, `settings.emails_enabled`에 접근할 때마다 함수가 다시 실행됩니다. 그래서 `smtp_host`가 바뀌면 결과도 바로 바뀝니다.
+
+그냥 `@property`만 쓰면 `model_dump()` 결과에서 **빠집니다.** `@computed_field`를 붙이면 일반 필드처럼 결과에 포함되고, 덤프하는 시점에 계산된 값이 들어갑니다.
 
 ```python
 from pydantic import computed_field
@@ -186,6 +204,18 @@ class Settings(BaseSettings):
     def emails_enabled(self) -> bool:
         return bool(self.smtp_host and self.emails_from_email)
 ```
+
+> **참고: `model_dump()`**
+> pydantic 모델 인스턴스를 일반 파이썬 `dict`로 바꿔주는 메서드입니다. 설정값을 로그로 찍거나 dict/JSON으로 넘길 때 씁니다. (JSON 문자열이 필요하면 `model_dump_json()`)
+>
+> ```python
+> settings = Settings(smtp_host="smtp.example.com", emails_from_email="a@example.com")
+> settings.model_dump()
+> # {'smtp_host': 'smtp.example.com', 'emails_from_email': 'a@example.com', 'emails_enabled': True}
+> #                                                                       ↑ @computed_field 값도 포함
+> ```
+>
+> `exclude={"secret_key"}`로 특정 필드를 빼거나, `include={...}`로 특정 필드만 담을 수 있습니다.
 
 ---
 
@@ -221,15 +251,15 @@ FastAPI의 `Depends(get_settings)`와도 자연스럽게 연결됩니다.
 
 ## 정리
 
-| 역할              | 방법                                        |
-| --------------- | ----------------------------------------- |
-| 환경변수 → 필드 자동 매핑 | `BaseSettings` 상속                         |
-| 타입 변환           | 필드 타입 선언 (`int`, `bool`, `str \| None` 등) |
-| `.env` 파일 로드    | `SettingsConfigDict(env_file=...)`        |
-| 단일 필드 가공        | `@field_validator`                        |
-| 필드 간 의존 기본값     | `@model_validator(mode="after")`          |
-| 파생 읽기 전용값       | `@computed_field`                         |
-| 필수값 강제          | 기본값 없이 선언                                 |
-| 싱글톤             | 모듈 직접 인스턴스 or `lru_cache`                 |
+| 역할              | 방법                                        |     |
+| --------------- | ----------------------------------------- | --- |
+| 환경변수 → 필드 자동 매핑 | `BaseSettings` 상속                         |     |
+| 타입 변환           | 필드 타입 선언 (`int`, `bool`, `str \| None` 등) |     |
+| `.env` 파일 로드    | `SettingsConfigDict(env_file=...)`        |     |
+| 단일 필드 가공        | `@field_validator`                        |     |
+| 필드 간 의존 기본값     | `@model_validator(mode="after")`          |     |
+| 파생 읽기 전용값       | `@computed_field`                         |     |
+| 필수값 강제          | 기본값 없이 선언                                 |     |
+| 싱글톤             | 모듈 직접 인스턴스 or `lru_cache`                 |     |
 
 참고: [FastAPI 공식 템플릿 config.py](https://github.com/fastapi/full-stack-fastapi-template/blob/master/backend/app/core/config.py)
